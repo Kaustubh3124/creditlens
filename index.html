@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CreditLens</title>
+<meta name="claude:search" content="CreditLens is a credit risk modelling lab that trains logistic regression and gradient boosted trees in the browser on a synthetic retail loan book. You pick a model and an approval cutoff, see AUC, Gini and KS, a profit curve and a 300-900 scorecard, and score a single applicant with reason codes. It also checks approval rates by age and income band against the four-fifths rule and tells a declined applicant what change would get them approved. It looks like a clean white research page with ultramarine charts, similar to a bank's probability-of-default model report or a loan underwriting dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Spectral:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#e9e9f1);--mute:light-dark(#5b5e6b,#a0a3b5);--blue:light-dark(#1d2bd8,#8c97ff);--red:light-dark(#c2185b,#ff7aa8);--line:light-dark(#dcdee6,#2b2e42);--panel:light-dark(#f3f4f8,#151728);--head:light-dark(#1d2bd8,#161b6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,50px);max-width:22ch}
+h2{font-size:clamp(24px,3vw,34px);margin-bottom:6px}
+p{margin:0 0 10px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:var(--head);color:#fff}
+header .brand{font-weight:600;opacity:.85;margin-bottom:14px}
+header .lede{max-width:68ch;margin-top:14px;opacity:.92;font-size:17px}
+.alt{background:var(--panel)}
+.grid{display:grid;gap:clamp(18px,3vw,40px);grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+.two{display:grid;gap:clamp(18px,3vw,40px);grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:860px){.grid,.two{grid-template-columns:minmax(0,1fr)}}
+.sub{color:var(--mute);max-width:70ch}
+svg{display:block;width:100%;overflow:visible}
+svg text{font:13px Inter,system-ui,sans-serif;fill:var(--mute)}
+svg .lab{fill:var(--ink);font-weight:600}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 18px;margin-top:18px}
+.fig b{display:block;font:600 30px/1.1 Spectral,Georgia,serif}
+.fig span{color:var(--mute);font-size:14px}
+.fig.hi b{color:var(--blue)}
+label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
+input,select,button{font:16px Inter,system-ui,sans-serif;color:var(--ink)}
+input[type=number],select{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=range]{width:100%;min-height:44px;accent-color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:var(--bg);cursor:pointer;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--blue);background:var(--bg);color:var(--blue);cursor:pointer;font-weight:600}
+.btn.solid{background:var(--blue);color:#fff}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 12px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+@media(max-width:480px){.row3{grid-template-columns:minmax(0,1fr)}}
+.score{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.score b{font:600 clamp(48px,7vw,72px)/1 Spectral,Georgia,serif}
+.chip{display:inline-block;padding:4px 12px;border-radius:99px;font-weight:600;font-size:15px}
+.chip.ok{background:var(--blue);color:#fff}.chip.no{background:var(--red);color:#fff}
+.bars{display:grid;gap:6px;margin-top:12px}
+.bar{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 4.2em;gap:10px;align-items:center;font-size:14px}
+.track{position:relative;height:18px;background:var(--panel);border-radius:4px}
+.alt .track{background:var(--bg)}
+.track i{position:absolute;top:0;bottom:0;border-radius:4px}
+.track .mid{position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--mute)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.reasons{margin:12px 0 0;padding-left:20px}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:6px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.note{font-size:13px;color:var(--mute)}
+#status{font-size:14px;color:var(--mute);margin-left:4px;align-self:center}
+footer{border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div class="brand">CreditLens · loan default model lab</div>
+  <h1 id="headline">Training the default models…</h1>
+  <p class="lede">A probability-of-default (PD) model for a retail personal loan book, built end to end in the browser: synthetic data, logistic regression and gradient boosted trees, validation metrics, a 300–900 scorecard, a profit-maximising approval cutoff and reason codes for every decision.</p>
+</div></header>
+
+<section class="band"><div class="wrap grid">
+  <div>
+    <h2>Where to set the approval cutoff</h2>
+    <p class="sub">Applicants in the test set ranked from safest to riskiest by the model. Each point is the book's realised profit if the bank approves that share of them. Past the peak, each extra approval loses money on average.</p>
+    <svg id="profit" height="340" role="img" aria-label="Profit against approval rate"></svg>
+  </div>
+  <div>
+    <label>Model</label>
+    <div class="seg" id="modelSeg"><button type="button" data-m="lr" aria-pressed="true">Logistic regression</button><button type="button" data-m="gbm" aria-pressed="false">Gradient boosting</button></div>
+    <label for="appr">Approval rate: <b id="apprOut">70%</b></label>
+    <input type="range" id="appr" min="5" max="100" step="1" value="70">
+    <div class="row3">
+      <div><label for="rate">Interest rate %</label><input type="number" id="rate" value="16" min="5" max="40" step="0.5"></div>
+      <div><label for="cof">Cost of funds %</label><input type="number" id="cof" value="8" min="0" max="20" step="0.5"></div>
+      <div><label for="lgd">Loss given default %</label><input type="number" id="lgd" value="65" min="10" max="100" step="5"></div>
+    </div>
+    <div class="actions"><button class="btn" type="button" id="best">Jump to best cutoff</button></div>
+    <div class="figs" id="figs"></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>How well the models separate good and bad borrowers</h2>
+  <p class="sub">Scored on 1,500 held-out applicants the models never saw while training.</p>
+  <div class="two">
+    <div>
+      <div class="legend"><span><i style="background:var(--blue)"></i>Gradient boosting</span><span><i style="background:var(--mute)"></i>Logistic regression</span></div>
+      <svg id="roc" height="320" role="img" aria-label="ROC curves"></svg>
+    </div>
+    <div>
+      <div class="legend"><span><i style="background:var(--blue)"></i>Repaid</span><span><i style="background:var(--red)"></i>Defaulted</span></div>
+      <svg id="dist" height="320" role="img" aria-label="Score distribution of good and bad borrowers"></svg>
+    </div>
+  </div>
+  <div class="scroll" style="margin-top:22px"><table id="metrics"></table></div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+  <div>
+    <h2>Score an applicant</h2>
+    <p class="sub">Change any field and the selected model rescores at once. The decision uses the approval cutoff set above.</p>
+    <form class="form" id="app">
+      <div><label for="f_bur">Bureau score (300–900)</label><input type="number" id="f_bur" value="684" min="300" max="900"></div>
+      <div><label for="f_inc">Annual income, ₹ lakh</label><input type="number" id="f_inc" value="5.4" min="1" max="100" step="0.1"></div>
+      <div><label for="f_loan">Loan amount, ₹ lakh</label><input type="number" id="f_loan" value="6" min="0.5" max="100" step="0.5"></div>
+      <div><label for="f_ten">Tenure</label><select id="f_ten"><option value="12">12 months</option><option value="24">24 months</option><option value="36" selected>36 months</option><option value="48">48 months</option><option value="60">60 months</option></select></div>
+      <div><label for="f_dti">Existing EMIs, % of income</label><input type="number" id="f_dti" value="34" min="0" max="75"></div>
+      <div><label for="f_purp">Purpose</label><select id="f_purp"></select></div>
+      <div><label for="f_age">Age</label><input type="number" id="f_age" value="27" min="21" max="60"></div>
+      <div><label for="f_emp">Years employed</label><input type="number" id="f_emp" value="2" min="0" max="40"></div>
+      <div><label for="f_pd0">Past defaults</label><input type="number" id="f_pd0" value="0" min="0" max="5"></div>
+      <div><label for="f_inq">Credit enquiries, last 6 months</label><input type="number" id="f_inq" value="3" min="0" max="15"></div>
+    </form>
+    <p class="note" style="margin-top:10px">The starting applicant is an example.</p>
+  </div>
+  <div>
+    <div class="score"><b id="sc">—</b><div><div id="pd" style="font-size:18px;font-weight:600"></div><div id="dec"></div></div></div>
+    <p class="note" id="scnote"></p>
+    <h3 style="margin:18px 0 0;font-size:17px">Why: each factor's push on the log-odds of default</h3>
+    <div class="legend"><span><i style="background:var(--red)"></i>Raises risk</span><span><i style="background:var(--blue)"></i>Lowers risk</span></div>
+    <div class="bars" id="contrib"></div>
+    <h3 style="margin:20px 0 0;font-size:17px">Reason codes</h3>
+    <ol class="reasons" id="reasons"></ol>
+    <h3 style="margin:20px 0 0;font-size:17px">What would change the decision</h3>
+    <ul class="reasons" id="cf"></ul>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="wrap two">
+  <div>
+    <h2>What drives the model</h2>
+    <p class="sub">Average size of each factor's contribution across the test set, for the selected model.</p>
+    <div class="bars" id="imp"></div>
+  </div>
+  <div>
+    <h2>Logistic regression coefficients</h2>
+    <p class="sub">Odds ratio for a one standard deviation rise in each factor (one-hot purposes: against vehicle loans).</p>
+    <div class="scroll"><table id="coef"></table></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="fairH">Is the cutoff fair across groups?</h2>
+  <p class="sub">Approval rates by age and income band at the current cutoff and model. The four-fifths rule, a common screen for disparate impact, flags any group approved at under 80% of the rate of the most-approved group. Age and income are legitimate risk factors here, so a flag is a prompt to justify the gap, not proof of unfair treatment.</p>
+  <div class="two" id="fair"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>The data and the method</h2>
+  <div class="two">
+    <div>
+      <p>The loan book is <b>synthetic</b>: 5,000 applicants drawn from a known default process, so you can check that each model recovers it. Bureau score, existing EMI burden, loan size against income, past defaults and recent enquiries carry most of the risk, and there are non-linear effects (young applicants with little work history, low-income borrowers who are already stretched, bureau scores below 620) that a linear model can only approximate.</p>
+      <p>The data is split 70/30 into training and test sets. Logistic regression is fitted by gradient descent on standardised features with a small L2 penalty. Gradient boosting uses 200 depth-3 trees on quantile-binned features with Newton leaf values, a learning rate of 0.05 and an L2 penalty on leaf weights. Factor contributions are exact for logistic regression and path-based (Saabas) for the trees.</p>
+      <p>Score = 474 + 57.7 × ln(odds of repaying): 700 points at 50:1 odds, and every 40 points doubles the odds, clipped to 300–900. Profit per approved loan is interest margin on half the principal (the average balance of an amortising loan) over its tenure; a default loses the principal times loss given default.</p>
+      <div class="actions">
+        <label for="seed" style="margin:0;align-self:center">Data seed</label>
+        <input type="number" id="seed" value="42" min="1" max="99999" style="width:110px">
+        <button class="btn solid" type="button" id="regen">Regenerate and retrain</button>
+        <span id="status"></span>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="copyRep">Copy model report</button>
+        <button class="btn" type="button" id="copyCsv">Copy dataset as CSV</button>
+        <span id="copyMsg" class="note" style="align-self:center"></span>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin:0 0 8px;font-size:17px">First rows of the training data</h3>
+      <div class="scroll"><table id="sample" class="stack"></table></div>
+      <p class="note" style="margin-top:12px">Limits: synthetic data, a single time period (no economic cycle or out-of-time test), no reject inference, and profit ignores operating costs, prepayment and recoveries over time. Treat the numbers as a demonstration of the method.</p>
+    </div>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap note">CreditLens · built with Claude Code · all modelling runs in your browser and no data leaves the page.</div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const nf=(x,d=0)=>x.toLocaleString('en-IN',{maximumFractionDigits:d,minimumFractionDigits:d});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const sig=z=>1/(1+Math.exp(-z));
+const PURP=['Vehicle','Home improvement','Education','Personal','Business'];
+const PEFF=[-0.25,0,0.1,0.45,0.55];
+$('f_purp').innerHTML=PURP.map((p,i)=>`<option value="${i}"${i===3?' selected':''}>${p}</option>`).join('');
+
+function gen(seed,n){
+  const r=rng(seed);
+  const nrm=()=>{let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())};
+  const pois=l=>{let k=0,p=Math.exp(-l),s=p;const u=r();while(u>s&&k<20){k++;p*=l/k;s+=p}return k};
+  const rows=[];
+  for(let i=0;i<n;i++){
+    const age=Math.min(60,Math.round(21+Math.abs(nrm()*9+10)));
+    const emp=Math.max(0,Math.min(age-21,Math.round((age-21)*r())));
+    const inc=Math.min(80,Math.exp(Math.log(6)+0.5*nrm()+0.012*(age-35)));
+    const bur=Math.round(Math.max(300,Math.min(900,725+70*nrm())));
+    const purp=Math.floor(r()*5);
+    const loan=Math.max(0.5,inc*(0.25+r()*2));
+    const ten=[12,24,36,48,60][Math.floor(r()*5)];
+    const dti=Math.min(0.75,Math.max(0,0.25+0.13*nrm()));
+    const pd0=pois(bur<650?0.6:0.12);
+    const inq=pois(1.1);
+    let z=-3.1-0.013*(bur-725)+3*(dti-0.25)+0.55*pd0+0.2*inq+0.45*Math.log(loan/inc)-0.035*emp+PEFF[purp]+0.004*(ten-36);
+    if(age<26&&emp<2)z+=0.9;
+    if(dti>0.4&&inc<4.5)z+=0.8;
+    if(bur<620)z+=0.7;
+    rows.push({age,emp,inc:+inc.toFixed(2),bur,purp,loan:+loan.toFixed(2),ten,dti:+dti.toFixed(3),pd0,inq,y:r()<sig(z)?1:0});
+  }
+  return rows;
+}
+
+const FEAT=[
+  ['Bureau score',r=>r.bur,r=>`Bureau score of ${r.bur}`],
+  ['EMIs / income',r=>r.dti,r=>`Existing EMIs take ${Math.round(r.dti*100)}% of income`],
+  ['Loan / income',r=>Math.log(r.loan/r.inc),r=>`Loan is ${(r.loan/r.inc).toFixed(1)}× annual income`],
+  ['Income',r=>Math.log(r.inc),r=>`Annual income of ₹${nf(r.inc,1)} lakh`],
+  ['Years employed',r=>r.emp,r=>`${r.emp} years in employment`],
+  ['Age',r=>r.age,r=>`Age ${r.age}`],
+  ['Past defaults',r=>r.pd0,r=>`${r.pd0} past default${r.pd0===1?'':'s'} on record`],
+  ['Enquiries (6 mo)',r=>r.inq,r=>`${r.inq} credit enquir${r.inq===1?'y':'ies'} in 6 months`],
+  ['Tenure',r=>r.ten,r=>`${r.ten}-month tenure`],
+  ...PURP.slice(1).map((p,j)=>['Purpose: '+p.toLowerCase(),r=>r.purp===j+1?1:0,()=>`${p} loan purpose`])
+];
+const vec=r=>FEAT.map(f=>f[1](r));
+const NG=9,GL=[...FEAT.slice(0,NG).map(f=>f[0]),'Loan purpose'];
+const grp=c=>[...c.slice(0,NG),c.slice(NG).reduce((a,b)=>a+b,0)];
+const gtext=(r,j)=>j<NG?FEAT[j][2](r):`${PURP[r.purp]} loan purpose`;
+
+function trainLR(X,y){
+  const n=X.length,m=X[0].length,mu=Array(m).fill(0),sd=Array(m).fill(0);
+  for(const x of X)x.forEach((v,j)=>mu[j]+=v/n);
+  for(const x of X)x.forEach((v,j)=>sd[j]+=(v-mu[j])**2/n);
+  for(let j=0;j<m;j++)sd[j]=Math.sqrt(sd[j])||1;
+  const Z=X.map(x=>x.map((v,j)=>(v-mu[j])/sd[j]));
+  const w=Array(m).fill(0);let b=0;
+  for(let it=0;it<700;it++){
+    const g=Array(m).fill(0);let gb=0;
+    for(let i=0;i<n;i++){const z=Z[i];let s=b;for(let j=0;j<m;j++)s+=w[j]*z[j];const e=sig(s)-y[i];gb+=e;for(let j=0;j<m;j++)g[j]+=e*z[j]}
+    b-=0.6*gb/n;for(let j=0;j<m;j++)w[j]-=0.6*(g[j]/n+1e-3*w[j]);
+  }
+  const contrib=x=>w.map((wj,j)=>wj*(x[j]-mu[j])/sd[j]);
+  return{name:'Logistic regression',w,sd,base:b,contrib,logit:x=>b+contrib(x).reduce((a,c)=>a+c,0)};
+}
+
+function trainGBM(X,y,T=200,eta=0.05,lam=5){
+  const n=X.length,m=X[0].length,B=24,edges=[];
+  for(let j=0;j<m;j++){const v=X.map(x=>x[j]).sort((a,b)=>a-b),e=[];for(let k=1;k<B;k++){const q=v[Math.floor(k*n/B)];if(!e.length||q>e[e.length-1])e.push(q)}edges.push(e)}
+  const bin=X.map(x=>x.map((v,j)=>{const e=edges[j];let k=0;while(k<e.length&&v>e[k])k++;return k}));
+  const p0=y.reduce((a,b)=>a+b,0)/n,base=Math.log(p0/(1-p0)),F=new Float64Array(n).fill(base),trees=[];
+  const g=new Float64Array(n),h=new Float64Array(n);
+  const ap=(nd,x)=>{while(nd.l)nd=x[nd.j]<=nd.thr?nd.l:nd.r;return nd.val};
+  const grow=(idx,depth)=>{
+    let G=0,H=0;for(const i of idx){G+=g[i];H+=h[i]}
+    const val=-G/(H+lam);
+    if(depth===0||idx.length<100)return{val};
+    let best=null,bg=1e-9;
+    for(let j=0;j<m;j++){
+      const nb=edges[j].length+1,gs=new Float64Array(nb),hs=new Float64Array(nb);
+      for(const i of idx){gs[bin[i][j]]+=g[i];hs[bin[i][j]]+=h[i]}
+      let gl=0,hl=0;
+      for(let k=0;k<nb-1;k++){gl+=gs[k];hl+=hs[k];const gr=G-gl,hr=H-hl;if(hl<6||hr<6)continue;const gain=gl*gl/(hl+lam)+gr*gr/(hr+lam)-G*G/(H+lam);if(gain>bg){bg=gain;best={j,k}}}
+    }
+    if(!best)return{val};
+    const L=[],R=[];for(const i of idx)(bin[i][best.j]<=best.k?L:R).push(i);
+    return{val,j:best.j,thr:edges[best.j][best.k],gain:bg,l:grow(L,depth-1),r:grow(R,depth-1)};
+  };
+  const all=[...Array(n).keys()];
+  for(let t=0;t<T;t++){
+    for(let i=0;i<n;i++){const p=sig(F[i]);g[i]=p-y[i];h[i]=Math.max(p*(1-p),1e-6)}
+    const tr=grow(all,3);trees.push(tr);
+    for(let i=0;i<n;i++)F[i]+=eta*ap(tr,X[i]);
+  }
+  const root=base+eta*trees.reduce((a,t)=>a+t.val,0);
+  const contrib=x=>{const c=Array(m).fill(0);for(const tr of trees){let nd=tr;while(nd.l){const nx=x[nd.j]<=nd.thr?nd.l:nd.r;c[nd.j]+=eta*(nx.val-nd.val);nd=nx}}return c};
+  return{name:'Gradient boosting',base:root,contrib,logit:x=>base+eta*trees.reduce((a,t)=>a+ap(t,x),0)};
+}
+
+function evaluate(p,y){
+  const o=p.map((v,i)=>[v,y[i]]).sort((a,b)=>b[0]-a[0]);
+  const P=y.reduce((a,b)=>a+b,0),N=y.length-P;
+  let tp=0,fp=0,auc=0,ks=0,brier=0;const roc=[[0,0]];
+  o.forEach(([v,t],i)=>{if(t)tp++;else{fp++;auc+=tp}ks=Math.max(ks,tp/P-fp/N);if(i%8===0||i===o.length-1)roc.push([fp/N,tp/P])});
+  p.forEach((v,i)=>brier+=(v-y[i])**2);
+  auc/=P*N;
+  return{auc,gini:2*auc-1,ks,brier:brier/p.length,roc};
+}
+
+const toScore=pd=>Math.max(300,Math.min(900,Math.round(474.3+57.7*Math.log((1-pd)/pd))));
+
+let S={};
+function train(seed){
+  const rows=gen(seed,5000),cut=3500,tr=rows.slice(0,cut),te=rows.slice(cut);
+  const X=tr.map(vec),y=tr.map(r=>r.y),Xt=te.map(vec),yt=te.map(r=>r.y);
+  const models={lr:trainLR(X,y),gbm:trainGBM(X,y)};
+  for(const k in models){
+    const md=models[k];md.pt=Xt.map(x=>sig(md.logit(x)));md.ev=evaluate(md.pt,yt);
+    const imp=Array(GL.length).fill(0);Xt.forEach(x=>grp(md.contrib(x)).forEach((c,j)=>imp[j]+=Math.abs(c)/Xt.length));md.imp=imp;
+  }
+  S={rows,tr,te,yt,models,rate:rows.reduce((a,r)=>a+r.y,0)/rows.length};
+}
+
+let model='gbm';
+const col=v=>getComputedStyle(document.documentElement).getPropertyValue(v);
+
+function profitCurve(){
+  const md=S.models[model],rate=+$('rate').value/100,cof=+$('cof').value/100,lgd=+$('lgd').value/100;
+  const ord=S.te.map((r,i)=>i).sort((a,b)=>md.pt[a]-md.pt[b]);
+  const cum=[0],bad=[0];
+  for(const i of ord){const r=S.te[i];const pr=r.y?-r.loan*lgd:r.loan*(rate-cof)*0.5*r.ten/12;cum.push(cum[cum.length-1]+pr);bad.push(bad[bad.length-1]+r.y)}
+  let bk=0;cum.forEach((v,k)=>{if(v>cum[bk])bk=k});
+  return{ord,cum,bad,bk,md};
+}
+
+function drawProfit(pc){
+  const el=$('profit'),W=el.clientWidth||600,H=340,L=56,R=12,T=16,B=40,n=pc.cum.length-1;
+  const lo=Math.min(0,...pc.cum),hi=Math.max(...pc.cum)*1.12||1;
+  const x=k=>L+(k/n)*(W-L-R),yv=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const cr=v=>v/100;
+  let s='';
+  const step=hi-lo>40000?10000:hi-lo>8000?2000:hi-lo>2000?500:100;
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)s+=`<line x1="${L}" x2="${W-R}" y1="${yv(v)}" y2="${yv(v)}" stroke="var(--line)"/><text x="${L-8}" y="${yv(v)+4}" text-anchor="end">${nf(Math.abs(v)<1e-9?0:cr(v),0)}</text>`;
+  for(let p=0;p<=100;p+=20)s+=`<text x="${x(p/100*n)}" y="${H-B+20}" text-anchor="middle">${p}%</text>`;
+  s+=`<text x="${L}" y="${H-4}">Share of applicants approved</text><text x="${L-48}" y="${T-4}">₹ crore</text>`;
+  const pts=pc.cum.map((v,k)=>`${x(k).toFixed(1)},${yv(v).toFixed(1)}`).join(' ');
+  s+=`<polygon points="${x(0)},${yv(0)} ${pts} ${x(n)},${yv(0)}" fill="var(--blue)" opacity=".1"/><polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="2.5"/><line x1="${L}" x2="${W-R}" y1="${yv(0)}" y2="${yv(0)}" stroke="var(--mute)"/>`;
+  const k=Math.round(+$('appr').value/100*n),bx=x(pc.bk),by=yv(pc.cum[pc.bk]);
+  s+=`<line x1="${x(k)}" x2="${x(k)}" y1="${T}" y2="${H-B}" stroke="var(--ink)" stroke-dasharray="4 4"/><circle cx="${x(k)}" cy="${yv(pc.cum[k])}" r="5" fill="var(--ink)"/>`;
+  const anchor=bx>W*0.7?'end':'start',dx=anchor==='end'?-10:10;
+  s+=`<circle cx="${bx}" cy="${by}" r="6" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/><text class="lab" x="${bx+dx}" y="${by-12}" text-anchor="${anchor}">Peak: approve ${Math.round(pc.bk/n*100)}%, ₹${nf(cr(pc.cum[pc.bk]),2)} cr</text>`;
+  el.innerHTML=s;
+}
+
+function drawROC(){
+  const el=$('roc'),W=el.clientWidth||400,H=320,L=44,B=40,T=10,side=Math.min(W-L-10,H-T-B),R=L+side;
+  const x=v=>L+v*side,y=v=>T+(1-v)*side;
+  let s=`<rect x="${L}" y="${T}" width="${side}" height="${side}" fill="none" stroke="var(--line)"/><line x1="${x(0)}" y1="${y(0)}" x2="${x(1)}" y2="${y(1)}" stroke="var(--line)" stroke-dasharray="4 4"/>`;
+  for(const v of[0,.5,1])s+=`<text x="${x(v)}" y="${T+side+18}" text-anchor="middle">${v}</text><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  s+=`<text x="${L}" y="${T+side+36}">False positive rate (good borrowers flagged)</text>`;
+  for(const[k,c,w]of[['lr','var(--mute)',2],['gbm','var(--blue)',2.5]]){const ev=S.models[k].ev;s+=`<polyline fill="none" stroke="${c}" stroke-width="${w}" points="${ev.roc.map(p=>x(p[0]).toFixed(1)+','+y(p[1]).toFixed(1)).join(' ')}"/>`}
+  const g=S.models.gbm.ev,l=S.models.lr.ev;
+  s+=`<text class="lab" x="${x(.42)}" y="${y(.22)}">AUC ${g.auc.toFixed(3)} boosting</text><text x="${x(.42)}" y="${y(.22)+18}">AUC ${l.auc.toFixed(3)} logistic</text>`;
+  if(R+10<W)s+='';
+  el.innerHTML=s;
+}
+
+function drawDist(){
+  const el=$('dist'),W=el.clientWidth||400,H=320,L=12,R=12,T=10,B=40,md=S.models[model];
+  const bins=24,lo=300,hi=900,w=(hi-lo)/bins,g=Array(bins).fill(0),b=Array(bins).fill(0);
+  md.pt.forEach((p,i)=>{const k=Math.min(bins-1,Math.floor((toScore(p)-lo)/w));(S.yt[i]?b:g)[k]++});
+  const ng=g.reduce((a,c)=>a+c,0),nb=b.reduce((a,c)=>a+c,0);
+  const gd=g.map(v=>v/ng),bd=b.map(v=>v/nb),mx=Math.max(...gd,...bd);
+  const bw=(W-L-R)/bins,y=v=>T+(1-v/mx)*(H-T-B);
+  let s='';
+  for(let k=0;k<bins;k++){s+=`<rect x="${L+k*bw+1}" y="${y(gd[k])}" width="${bw-2}" height="${H-B-y(gd[k])}" fill="var(--blue)" opacity=".75"/><rect x="${L+k*bw+bw*.25}" y="${y(bd[k])}" width="${bw*.5}" height="${H-B-y(bd[k])}" fill="var(--red)"/>`}
+  for(const v of[300,450,600,750,900])s+=`<text x="${L+(v-lo)/w*bw}" y="${H-B+18}" text-anchor="middle">${v}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="var(--mute)"/><text x="${L}" y="${H-4}">Credit score (${esc(md.name.toLowerCase())}), share of each group</text>`;
+  el.innerHTML=s;
+}
+
+function metricsTable(){
+  const rows=['lr','gbm'].map(k=>{const m=S.models[k],e=m.ev;return`<tr><td>${m.name}</td><td>${e.auc.toFixed(3)}</td><td>${e.gini.toFixed(3)}</td><td>${(e.ks*100).toFixed(1)}</td><td>${e.brier.toFixed(4)}</td></tr>`}).join('');
+  $('metrics').innerHTML=`<thead><tr><th>Model</th><th>AUC</th><th>Gini</th><th>KS</th><th>Brier</th></tr></thead><tbody>${rows}</tbody>`;
+}
+
+function bars(el,vals,labels,max,signed){
+  el.innerHTML=vals.map((v,i)=>[v,i]).sort((a,b)=>Math.abs(b[0])-Math.abs(a[0])).map(([v,i])=>{
+    const w=Math.min(50,Math.abs(v)/max*50),c=v>0?'var(--red)':'var(--blue)';
+    const bar=signed?`<i style="background:${c};${v>0?`left:50%`:`right:50%`};width:${w}%"></i><span class="mid"></span>`:`<i style="background:var(--blue);left:0;width:${w*2}%"></i>`;
+    return`<div class="bar"><span>${esc(labels[i])}</span><span class="track">${bar}</span><span class="num">${signed&&v>0?'+':''}${v.toFixed(2)}</span></div>`}).join('');
+}
+
+function applicant(){
+  const r={bur:+$('f_bur').value,inc:Math.max(.5,+$('f_inc').value),loan:Math.max(.5,+$('f_loan').value),ten:+$('f_ten').value,dti:+$('f_dti').value/100,purp:+$('f_purp').value,age:+$('f_age').value,emp:+$('f_emp').value,pd0:+$('f_pd0').value,inq:+$('f_inq').value};
+  const md=S.models[model],x=vec(r),pd=sig(md.logit(x)),sc=toScore(pd),c=grp(md.contrib(x));
+  const pc=S.pc,n=pc.cum.length-1,k=Math.max(1,Math.round(+$('appr').value/100*n)),cut=md.pt[pc.ord[k-1]];
+  const ok=pd<=cut;
+  $('sc').textContent=sc;
+  $('pd').textContent=`Probability of default ${(pd*100).toFixed(1)}%`;
+  $('dec').innerHTML=`<span class="chip ${ok?'ok':'no'}">${ok?'Approve':'Decline'}</span>`;
+  $('scnote').textContent=`Cutoff at ${$('appr').value}% approval: PD up to ${(cut*100).toFixed(1)}%, a score of ${toScore(cut)} or more. Book average default rate ${(S.rate*100).toFixed(1)}%.`;
+  const mx=Math.max(.5,...c.map(Math.abs));
+  bars($('contrib'),c,GL,mx,true);
+  const up=c.map((v,i)=>[v,i]).filter(a=>a[0]>0.02).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  const pdOf=o=>sig(md.logit(vec(o))),cf=[];
+  if(!ok){
+    const tryv=(key,from,to,step,fmtv)=>{for(let v=from;step>0?v<=to:v>=to;v=+(v+step).toFixed(3)){if(pdOf({...r,[key]:v})<=cut)return fmtv(v)}return null};
+    const a=tryv('loan',r.loan-0.5,0.5,-0.5,v=>`Borrow ₹${nf(v,1)} lakh instead of ₹${nf(r.loan,1)} lakh`);
+    const b=tryv('bur',r.bur+5,900,5,v=>`Raise the bureau score to ${v} (from ${r.bur})`);
+    const c=tryv('dti',r.dti-0.01,0,-0.01,v=>`Bring existing EMIs down to ${Math.round(v*100)}% of income (from ${Math.round(r.dti*100)}%)`);
+    const d=r.inq>0?tryv('inq',r.inq-1,0,-1,v=>`Have ${v} credit enquir${v===1?'y':'ies'} in 6 months (from ${r.inq})`):null;
+    for(const x of[a,b,c,d])if(x)cf.push(x);
+    $('cf').innerHTML=cf.length?cf.map(x=>`<li>${esc(x)}</li>`).join('')+'<li class="note" style="list-style:none;margin-left:-20px">Each change works on its own, with everything else held fixed.</li>':'<li>No single change in loan size, bureau score, EMI burden or enquiries is enough at this cutoff.</li>';
+  }else{
+    $('cf').innerHTML=`<li>Approved with room to spare: PD ${(pd*100).toFixed(1)}% against a limit of ${(cut*100).toFixed(1)}%.</li>`;
+  }
+  $('reasons').innerHTML=up.length?up.map(([v,i])=>`<li>${esc(gtext(r,i))}</li>`).join(''):'<li>No factor raises risk above the average applicant.</li>';
+}
+
+function render(){
+  if(!S.models)return;
+  const pc=S.pc=profitCurve(),md=pc.md,n=pc.cum.length-1,k=Math.max(1,Math.round(+$('appr').value/100*n));
+  $('apprOut').textContent=$('appr').value+'%';
+  document.querySelectorAll('#modelSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===model));
+  const best=Math.round(pc.bk/n*100);
+  const [w,l]=S.models.lr.ev.auc>=S.models.gbm.ev.auc?[S.models.lr,S.models.gbm]:[S.models.gbm,S.models.lr];
+  $('headline').textContent=`${w.name} edges out ${l.name.toLowerCase()} (AUC ${w.ev.auc.toFixed(3)} vs ${l.ev.auc.toFixed(3)}), and approving the safest ${best}% earns the most`;
+  const dr=pc.bad[k]/k,all=pc.cum[n];
+  $('figs').innerHTML=[
+    ['hi',`₹${nf(pc.cum[k]/100,2)} cr`,`Profit at ${$('appr').value}% approval`],
+    ['',`₹${nf(all/100,2)} cr`,'If every applicant is approved'],
+    ['',`${(dr*100).toFixed(1)}%`,'Default rate of approved loans'],
+    ['',md.ev.auc.toFixed(3),`AUC on held-out data (Gini ${md.ev.gini.toFixed(2)})`]
+  ].map(f=>`<div class="fig ${f[0]}"><b>${f[1]}</b><span>${f[2]}</span></div>`).join('');
+  drawProfit(pc);drawROC();drawDist();metricsTable();
+  bars($('imp'),md.imp,GL,Math.max(...md.imp),false);
+  const lr=S.models.lr;
+  $('coef').innerHTML=`<thead><tr><th>Factor</th><th>Weight per SD</th><th>Odds ratio</th></tr></thead><tbody>${FEAT.map((f,j)=>`<tr><td>${esc(f[0])}</td><td>${lr.w[j]>0?'+':''}${lr.w[j].toFixed(3)}</td><td>${Math.exp(lr.w[j]).toFixed(2)}</td></tr>`).join('')}</tbody>`;
+  fairness(pc,k);
+  applicant();
+}
+
+function fairness(pc,k){
+  const appr=new Set(pc.ord.slice(0,k)),groups=[
+    ['By age',[['21–25',r=>r.age<=25],['26–35',r=>r.age>25&&r.age<=35],['36–45',r=>r.age>35&&r.age<=45],['46+',r=>r.age>45]]],
+    ['By income',[['Under ₹4 lakh',r=>r.inc<4],['₹4–8 lakh',r=>r.inc>=4&&r.inc<8],['₹8 lakh and over',r=>r.inc>=8]]]];
+  $('fair').innerHTML=groups.map(([title,bands])=>{
+    const st=bands.map(([name,f])=>{let n=0,a=0,d=0;S.te.forEach((r,i)=>{if(f(r)){n++;if(appr.has(i)){a++;d+=r.y}}});return{name,n,ar:n?a/n:0,dr:a?d/a:0}});
+    const top=Math.max(...st.map(x=>x.ar)),minRatio=Math.min(...st.map(x=>x.ar/top));
+    return`<div><h3 style="margin:0 0 4px;font-size:17px">${title}: ${minRatio>=0.8?'passes':'fails'} the four-fifths rule (lowest ratio ${minRatio.toFixed(2)})</h3>
+      <div class="bars">${st.map(x=>{const ratio=x.ar/top,c=ratio<0.8?'var(--red)':'var(--blue)';return`<div class="bar"><span>${esc(x.name)} <span class="note">(${x.n})</span></span><span class="track"><i style="background:${c};left:0;width:${(x.ar*100).toFixed(1)}%"></i></span><span class="num">${Math.round(x.ar*100)}%</span></div>`}).join('')}</div>
+      <p class="note" style="margin-top:8px">Default rate among approved: ${st.map(x=>`${esc(x.name)} ${(x.dr*100).toFixed(1)}%`).join(' · ')}</p></div>`}).join('');
+}
+
+function sampleTable(){
+  const h=['Bureau','Income ₹L','Loan ₹L','Tenure','EMI %','Purpose','Age','Defaulted'];
+  $('sample').innerHTML=`<thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${S.tr.slice(0,8).map(r=>`<tr><td>${r.bur}</td><td>${nf(r.inc,1)}</td><td>${nf(r.loan,1)}</td><td>${r.ten}</td><td>${Math.round(r.dti*100)}</td><td>${PURP[r.purp]}</td><td>${r.age}</td><td>${r.y?'Yes':'No'}</td></tr>`).join('')}</tbody>`;
+}
+
+function run(){
+  $('status').textContent='Training…';
+  setTimeout(()=>{const t0=performance.now();train(+$('seed').value||42);model=S.models.lr.ev.auc>=S.models.gbm.ev.auc?'lr':'gbm';sampleTable();render();$('status').textContent=`Trained both models in ${Math.round(performance.now()-t0)} ms.`},20);
+}
+
+$('modelSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(b){model=b.dataset.m;render()}});
+for(const id of['appr','rate','cof','lgd'])$(id).addEventListener('input',render);
+$('app').addEventListener('input',()=>S.models&&applicant());
+$('app').addEventListener('submit',e=>e.preventDefault());
+$('best').addEventListener('click',()=>{const pc=S.pc;$('appr').value=Math.max(5,Math.round(pc.bk/(pc.cum.length-1)*100));render()});
+$('regen').addEventListener('click',run);
+
+const copy=async(txt,msg)=>{try{await navigator.clipboard.writeText(txt);$('copyMsg').textContent=msg}catch(e){$('copyMsg').textContent='Copy was blocked by the browser.'}};
+$('copyRep').addEventListener('click',()=>{
+  const pc=S.pc,n=pc.cum.length-1,md=pc.md;
+  const lines=['# CreditLens PD model report',`Data: 5,000 synthetic applicants (seed ${$('seed').value}), 70/30 train/test split, default rate ${(S.rate*100).toFixed(1)}%`,'',
+    '| Model | AUC | Gini | KS | Brier |','|---|---|---|---|---|',
+    ...['lr','gbm'].map(k=>{const m=S.models[k],e=m.ev;return`| ${m.name} | ${e.auc.toFixed(3)} | ${e.gini.toFixed(3)} | ${(e.ks*100).toFixed(1)} | ${e.brier.toFixed(4)} |`}),'',
+    `Profit-maximising cutoff (${md.name}, rate ${$('rate').value}%, cost of funds ${$('cof').value}%, LGD ${$('lgd').value}%): approve ${Math.round(pc.bk/n*100)}% for ₹${nf(pc.cum[pc.bk]/100,2)} crore, against ₹${nf(pc.cum[n]/100,2)} crore approving everyone.`,'',
+    'Top drivers: '+md.imp.map((v,j)=>[v,j]).sort((a,b)=>b[0]-a[0]).slice(0,5).map(a=>GL[a[1]]).join(', ')];
+  copy(lines.join('\n'),'Report copied as Markdown.');
+});
+$('copyCsv').addEventListener('click',()=>{
+  const k=['age','emp','inc','bur','purp','loan','ten','dti','pd0','inq','y'];
+  copy([k.join(','),...S.rows.map(r=>k.map(c=>c==='purp'?PURP[r.purp]:r[c]).join(','))].join('\n'),'5,000 rows copied. Paste into a .csv file.');
+});
+
+let lastW=0;
+const ro=new ResizeObserver(()=>{const w=document.body.clientWidth;if(w!==lastW){lastW=w;render()}});
+ro.observe(document.body);
+run();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
